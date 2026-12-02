@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ceiling Works - POP and false ceiling portfolios</title>
+<style>
+:root{--bg:#eceff3;--card:#fff;--tx:#1b2233;--mut:#64708a;--ac:#2d3f7a;--hl:#f2b705;--bd:#d6dbe5}
+@media(prefers-color-scheme:dark){:root{--bg:#121722;--card:#1b2232;--tx:#eef1f7;--mut:#98a3bb;--ac:#8fa6f0;--hl:#f2b705;--bd:#2c3550}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);line-height:1.5}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--ac);color:#fff;position:sticky;top:0;z-index:5}
+#logo{font-weight:800;font-size:20px;letter-spacing:-.3px;cursor:pointer;user-select:none;-webkit-user-select:none}
+#logo i{font-style:normal;color:var(--hl)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a,nav button{color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:8px;padding:7px 12px;font:600 14px inherit;text-decoration:none;cursor:pointer}
+main{max-width:980px;margin:0 auto;padding:18px 14px 60px}
+h1{font-size:30px;line-height:1.15;margin:8px 0 6px;letter-spacing:-.6px}
+h2{font-size:20px;margin:26px 0 10px}
+.mut{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.pad{padding:12px 14px}
+input,select{width:100%;padding:11px 12px;margin:5px 0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit}
+label{font-size:14px;font-weight:600}
+.b{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:11px 16px;font:700 15px inherit;cursor:pointer;text-decoration:none;display:inline-block}
+.b.g{background:transparent;color:var(--ac);border:1px solid var(--bd)}
+.b.d{background:#b3261e}
+.b.w{background:#1f9d55}
+.b:disabled{opacity:.45;cursor:not-allowed}
+.ba{position:relative;aspect-ratio:4/3;background:#000;overflow:hidden;touch-action:pan-y}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ba .ln{position:absolute;top:0;bottom:0;width:3px;background:var(--hl);transform:translateX(-1px)}
+.ba .tg{position:absolute;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:2px 8px;border-radius:5px}
+.tg.l{left:8px}.tg.r{right:8px}
+.ba input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}
+.th{width:56px;height:56px;object-fit:cover;border-radius:8px}
+.row>div{flex:1;min-width:0}
+.ov{position:fixed;inset:0;background:rgba(10,14,24,.7);display:flex;align-items:center;justify-content:center;padding:14px;z-index:20}
+.md{background:var(--card);border-radius:14px;padding:18px;width:100%;max-width:460px;max-height:88vh;overflow:auto}
+.md img.big{width:100%;border-radius:10px;aspect-ratio:4/3;object-fit:cover}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b2233;color:#fff;padding:10px 16px;border-radius:8px;z-index:30;display:none;max-width:90%}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div id="logo">Ceiling<i>Works</i></div>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<div id="md"></div>
+<div id="ad"></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ====== PASTE YOUR SUPABASE DETAILS HERE ======
+const SUPABASE_URL = 'https://snlpvljfqikajnsickbm.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_V718NhK5bq9X4cOIwnRq1A_Vr3mMVz9';
+const AD_CHANCE = 0.4; // 0.4 = about 4 logins out of 10 show an ad
+const AD_SECONDS = 5;  // minimum time before close button works
+// ===============================================
+
+let sb;
+const setupError = typeof supabase === 'undefined'
+  ? 'The Supabase library did not load. Check your internet connection and reload.'
+  : (!/^https:\/\/[^ ]+\.supabase\.co/.test(SUPABASE_URL) || SUPABASE_KEY.indexOf('PASTE') === 0)
+    ? 'Paste your Supabase Project URL and anon public key at the top of index.html.' : '';
+if (!setupError) sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let me = null, myProfile = null, isAdmin = false;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pub = p => sb.storage.from('photos').getPublicUrl(p).data.publicUrl;
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+
+async function setUser(u){
+  me = u || null; myProfile = null; isAdmin = false;
+  if (me) {
+    const [p, a] = await Promise.all([
+      sb.from('profiles').select('*').eq('id', me.id).maybeSingle(),
+      sb.from('admins').select('user_id').eq('user_id', me.id).maybeSingle()
+    ]);
+    myProfile = p.data; isAdmin = !!a.data;
+  }
+  nav();
+}
+function nav(){
+  $('#nav').innerHTML = '<a href="#/">Home</a>' + (me
+    ? '<a href="#/me">My work</a><button onclick="logout()">Logout</button>'
+    : '<a href="#/login">Login</a>');
+}
+async function logout(){await sb.auth.signOut();await setUser(null);location.hash='#/'}
+
+// ---------- routing ----------
+window.addEventListener('hashchange', route);
+async function route(){
+  const h = location.hash || '#/';
+  $('#app').innerHTML = '<p class="mut">Loading...</p>';
+  try{
+    if (h.startsWith('#/c/')) await pageContractor(h.slice(4));
+    else if (h === '#/me') await pageMe();
+    else if (h === '#/login') pageLogin();
+    else await pageHome();
+  }catch(e){$('#app').innerHTML='<p>Something went wrong: '+esc(e.message)+'</p>'}
+  window.scrollTo(0,0);
+}
+
+// ---------- before/after ----------
+const ba = (b, a) => `<div class="ba"><img src="${pub(a)}" alt="After" loading="lazy"><img class="bf" src="${pub(b)}" alt="Before" loading="lazy" style="clip-path:inset(0 50% 0 0)"><span class="ln" style="left:50%"></span><span class="tg l">Before</span><span class="tg r">After</span><input type="range" min="0" max="100" value="50" aria-label="Before and after slider" oninput="sl(this)"></div>`;
+function sl(i){const v=i.value,p=i.parentNode;p.querySelector('.bf').style.clipPath=`inset(0 ${100-v}% 0 0)`;p.querySelector('.ln').style.left=v+'%'}
+
+function projCard(p, owner, del){
+  const meta = [p.work_type, p.location, p.sqft ? p.sqft + ' sq ft' : ''].filter(Boolean).map(esc).join(', ');
+  return `<div class="card">${ba(p.before_path, p.after_path)}<div class="pad"><b>${esc(p.title)}</b><div class="mut">${meta}</div>`
+    + (owner ? `<div style="margin-top:6px"><a href="#/c/${p.owner}">${esc(owner.name)}${owner.city ? ', ' + esc(owner.city) : ''}</a></div>` : '')
+    + (del ? `<div class="act"><button class="b d" onclick="delProject('${p.id}','${esc(p.before_path)}','${esc(p.after_path)}')">Delete</button></div>` : '')
+    + '</div></div>';
+}
+
+// ---------- pages ----------
+let allPros = [];
+async function pageHome(){
+  const [pr, pj] = await Promise.all([
+    sb.from('profiles').select('*').order('created_at', {ascending:false}),
+    sb.from('projects').select('*, profiles(name,city)').order('created_at', {ascending:false}).limit(24)
+  ]);
+  allPros = pr.data || [];
+  $('#app').innerHTML = `<h1>See the ceiling before you hire the mistri</h1>
+    <p class="mut">Every contractor shows real before and after work. Drag the slider on any photo.</p>
+    <input id="q" placeholder="Search by name or city" oninput="filterPros()">
+    <div id="pros" class="grid"></div>
+    <h2>Latest work</h2>
+    <div class="grid">${(pj.data||[]).map(p => projCard(p, p.profiles)).join('') || '<p class="mut">No work posted yet. Be the first: login and add a project.</p>'}</div>`;
+  filterPros();
+}
+function filterPros(){
+  const q = ($('#q').value || '').toLowerCase();
+  const l = allPros.filter(p => (p.name + ' ' + (p.city || '')).toLowerCase().includes(q));
+  $('#pros').innerHTML = l.map(p => `<a class="card pad" href="#/c/${p.id}" style="text-decoration:none;color:inherit"><b>${esc(p.name)}</b><div class="mut">${esc(p.city || '')}${p.experience ? ', ' + p.experience + ' yrs experience' : ''}</div></a>`).join('') || '<p class="mut">No contractor found.</p>';
+}
+
+async function pageContractor(id){
+  const [p, pj] = await Promise.all([
+    sb.from('profiles').select('*').eq('id', id).maybeSingle(),
+    sb.from('projects').select('*').eq('owner', id).order('created_at', {ascending:false})
+  ]);
+  if (!p.data) { $('#app').innerHTML = '<p>Contractor not found.</p>'; return; }
+  const c = p.data, ph = String(c.phone || '').replace(/\D/g, '');
+  $('#app').innerHTML = `<h1>${esc(c.name)}</h1>
+    <p class="mut">${esc(c.city || '')}${c.experience ? ', ' + c.experience + ' years experience' : ''}</p>
+    ${ph ? `<div class="act"><a class="b w" href="https://wa.me/91${ph}" target="_blank" rel="noopener">WhatsApp</a><a class="b g" href="tel:${ph}">Call</a></div>` : ''}
+    <h2>Work done</h2>
+    <div class="grid">${(pj.data||[]).map(x => projCard(x)).join('') || '<p class="mut">No projects posted yet.</p>'}</div>`;
+}
+
+function pageLogin(){
+  $('#app').innerHTML = `<h1>Login or create account</h1>
+    <div class="card pad" style="max-width:420px">
+      <label>Email</label><input id="em" type="email" autocomplete="email">
+      <label>Password (minimum 6 characters)</label><input id="pw" type="password" autocomplete="current-password">
+      <div class="act"><button class="b" onclick="auth('in')">Login</button><button class="b g" onclick="auth('up')">Create account</button></div>
+    </div>`;
+}
+async function auth(mode){
+  const email = $('#em').value.trim(), password = $('#pw').value;
+  const r = mode === 'up' ? await sb.auth.signUp({email, password}) : await sb.auth.signInWithPassword({email, password});
+  if (r.error) return toast(r.error.message);
+  if (!r.data.session) return toast('Confirm your email first, then login');
+  await setUser(r.data.user);
+  location.hash = '#/me';
+  maybeAd();
+}
+
+async function pageMe(){
+  if (!me) { location.hash = '#/login'; return; }
+  if (!myProfile) {
+    $('#app').innerHTML = `<h1>Set up your profile</h1><div class="card pad" style="max-width:420px">
+      <label>Your name or firm name</label><input id="pn">
+      <label>City</label><input id="pc">
+      <label>Phone (10 digits, for WhatsApp)</label><input id="pp" inputmode="numeric" maxlength="10">
+      <label>Years of experience</label><input id="pe" type="number" min="0">
+      <button class="b" onclick="saveProfile()">Save profile</button></div>`;
+    return;
+  }
+  const {data} = await sb.from('projects').select('*').eq('owner', me.id).order('created_at', {ascending:false});
+  $('#app').innerHTML = `<h1>${esc(myProfile.name)}</h1>
+    <p><a href="#/c/${me.id}">View my public page</a></p>
+    <h2>Add a project</h2>
+    <div class="card pad" style="max-width:460px">
+      <label>Title</label><input id="jt" placeholder="Living room false ceiling">
+      <label>Work type</label><select id="jw"><option>POP ceiling</option><option>Gypsum false ceiling</option><option>PVC ceiling</option><option>Wooden ceiling</option><option>Other</option></select>
+      <label>Location</label><input id="jl" placeholder="Area, city">
+      <label>Size (sq ft)</label><input id="js" type="number" min="0">
+      <label>Before photo</label><input id="jb" type="file" accept="image/*">
+      <label>After photo</label><input id="ja" type="file" accept="image/*">
+      <button class="b" id="jbtn" onclick="saveProject()">Post project</button></div>
+    <h2>My projects</h2>
+    <div class="grid">${(data||[]).map(p => projCard(p, null, true)).join('') || '<p class="mut">Nothing posted yet.</p>'}</div>`;
+}
+async function saveProfile(){
+  const row = {id: me.id, name: $('#pn').value.trim(), city: $('#pc').value.trim(), phone: $('#pp').value.trim(), experience: parseInt($('#pe').value) || null};
+  if (!row.name) return toast('Enter your name');
+  const {error} = await sb.from('profiles').insert(row);
+  if (error) return toast(error.message);
+  await setUser(me); pageMe();
+}
+
+// ---------- photos ----------
+function shrink(f){return new Promise((res, rej) => {const i = new Image();i.onerror = () => rej(new Error('Could not read photo'));i.onload = () => {const k = Math.min(1, 1280 / Math.max(i.width, i.height)), c = document.createElement('canvas');c.width = Math.round(i.width * k);c.height = Math.round(i.height * k);c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);c.toBlob(res, 'image/jpeg', .8)};i.src = URL.createObjectURL(f)})}
+async function upload(f){
+  const b = await shrink(f), p = `${me.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const {error} = await sb.storage.from('photos').upload(p, b, {contentType: 'image/jpeg'});
+  if (error) throw error;
+  return p;
+}
+async function saveProject(){
+  const t = $('#jt').value.trim(), fb = $('#jb').files[0], fa = $('#ja').files[0];
+  if (!t || !fb || !fa) return toast('Add a title, before photo and after photo');
+  const btn = $('#jbtn'); btn.disabled = true; btn.textContent = 'Uploading...';
+  try{
+    const [bp, ap] = [await upload(fb), await upload(fa)];
+    const {error} = await sb.from('projects').insert({owner: me.id, title: t, work_type: $('#jw').value, location: $('#jl').value.trim(), sqft: parseInt($('#js').value) || null, before_path: bp, after_path: ap});
+    if (error) throw error;
+    toast('Project posted'); pageMe();
+  }catch(e){toast(e.message); btn.disabled = false; btn.textContent = 'Post project'}
+}
+async function delProject(id, b, a){
+  if (!confirm('Delete this project?')) return;
+  const {error} = await sb.from('projects').delete().eq('id', id);
+  if (error) return toast(error.message);
+  sb.storage.from('photos').remove([b, a]);
+  toast('Project deleted'); pageMe();
+}
+
+// ---------- popup ad ----------
+async function maybeAd(){
+  try{
+    if (Math.random() > AD_CHANCE) return;
+    const day = new Date().toDateString();
+    try{ if (localStorage.getItem('adday') === day) return; }catch(e){}
+    const {data} = await sb.from('ads').select('*').eq('active', true);
+    if (!data || !data.length) return;
+    const a = data[Math.floor(Math.random() * data.length)];
+    try{ localStorage.setItem('adday', day); }catch(e){}
+    let s = AD_SECONDS;
+    $('#ad').innerHTML = `<div class="ov"><div class="md"><img class="big" src="${pub(a.image_path)}" alt=""><h3>${esc(a.title)}</h3><p>${esc(a.details)}</p><button class="b" id="adx" disabled>Close in ${s}</button></div></div>`;
+    const t = setInterval(() => {
+      s--; const x = $('#adx'); if (!x) return clearInterval(t);
+      if (s > 0) x.textContent = 'Close in ' + s;
+      else { clearInterval(t); x.disabled = false; x.textContent = 'Close'; x.onclick = () => $('#ad').innerHTML = ''; }
+    }, 1000);
+  }catch(e){}
+}
+
+// ---------- hidden admin: tap the logo 5 times ----------
+let taps = 0, tt;
+$('#logo').addEventListener('click', () => {
+  location.hash = '#/';
+  taps++; clearTimeout(tt); tt = setTimeout(() => taps = 0, 1500);
+  if (taps >= 5) { taps = 0; isAdmin ? adminPanel() : adminLogin(); }
+});
+const modal = h => { $('#md').innerHTML = `<div class="ov"><div class="md">${h}</div></div>`; };
+const closeM = () => { $('#md').innerHTML = ''; };
+function adminLogin(){
+  modal(`<h3>Admin login</h3><label>Email</label><input id="ae" type="email"><label>Password</label><input id="ap" type="password">
+    <div class="act"><button class="b" onclick="adminGo()">Login</button><button class="b g" onclick="closeM()">Cancel</button></div>`);
+}
+async function adminGo(){
+  const r = await sb.auth.signInWithPassword({email: $('#ae').value.trim(), password: $('#ap').value});
+  if (r.error) return toast('Wrong details');
+  await setUser(r.data.user);
+  if (!isAdmin) { await sb.auth.signOut(); await setUser(null); closeM(); return toast('Wrong details'); }
+  adminPanel();
+}
+async function adminPanel(){
+  const {data} = await sb.from('ads').select('*').order('created_at', {ascending:false});
+  modal(`<h3>Ads</h3><div class="act"><button class="b" onclick="adForm()">+ New ad</button><button class="b g" onclick="closeM()">Close</button></div>`
+    + (data || []).map(a => `<div class="row"><img class="th" src="${pub(a.image_path)}" alt=""><div><b>${esc(a.title)}</b><br><small>${esc(a.details)}</small></div><button class="b d" onclick="delAd('${a.id}')">Delete</button></div>`).join('')
+    + ((data || []).length ? '' : '<p class="mut">No ads yet. Press + New ad.</p>'));
+}
+function adForm(){
+  modal(`<h3>New ad</h3><label>Title</label><input id="at" placeholder="Red Bull now available">
+    <label>Details</label><input id="ad2" placeholder="Rs 125, cold and ready">
+    <label>Photo</label><input id="ai" type="file" accept="image/*">
+    <div class="act"><button class="b" id="abtn" onclick="saveAd()">Start ad</button><button class="b g" onclick="adminPanel()">Back</button></div>`);
+}
+async function saveAd(){
+  const t = $('#at').value.trim(), f = $('#ai').files[0];
+  if (!t || !f) return toast('Add a title and photo');
+  $('#abtn').disabled = true;
+  try{
+    const p = await upload(f);
+    const {error} = await sb.from('ads').insert({title: t, details: $('#ad2').value.trim(), image_path: p, active: true});
+    if (error) throw error;
+    toast('Ad started'); adminPanel();
+  }catch(e){toast(e.message); $('#abtn').disabled = false}
+}
+async function delAd(id){
+  if (!confirm('Delete this ad?')) return;
+  const {error} = await sb.from('ads').delete().eq('id', id);
+  if (error) return toast(error.message);
+  adminPanel();
+}
+
+(async () => {
+  if (setupError) { nav(); $('#app').innerHTML = '<h1>Setup needed</h1><p>' + esc(setupError) + '</p>'; return; }
+  const {data} = await sb.auth.getSession();
+  await setUser(data.session ? data.session.user : null);
+  route();
+})();
+</script>
+</body>
+</html>
